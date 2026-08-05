@@ -7,7 +7,7 @@ python active_learn.py --multirun \
     optim=vi \
     trainer=vi \
     samples.test.backbone=10 \
-    hf_model=wen/Qwen3-VL-8B-Instruct \
+    hf_model=Qwen/Qwen3-VL-8B-Instruct \
     optim.max_train_steps=1000 \
     dataset@train_dataset=srqa \
     collate_fn=vlm\
