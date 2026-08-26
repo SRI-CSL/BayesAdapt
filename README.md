@@ -3,7 +3,7 @@ Bayesian Adaptation Gym (BAG) is a library for the Bayesian adaptation of LLMs a
 
 🎉 BAG has been accepted as an **Oral Paper** at UAI 2026! 🎉
 
-[[paper]](https://arxiv.org/abs/2606.22188)
+[[📄paper]](https://arxiv.org/abs/2606.22188) [[🗣️talk video]](https://www.youtube.com/watch?v=Wnaucvfi4k8&t=1109s)
 
 
 
