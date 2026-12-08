@@ -1,0 +1,2 @@
+_target_: bayesadapt.datasets.medmnist.BloodMNIST
+size: 64

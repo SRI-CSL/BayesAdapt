@@ -8,6 +8,7 @@ dataset2label = {
 
 metric2arrow = {
     'ACC': '↑',
+    'BalancedACC': '↑',
     'ECE': '↓',
     'NLL': '↓',
     'Brier': '↓',

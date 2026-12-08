@@ -4,6 +4,8 @@ defaults:
   - optim: default
   - trainer: default
   - collate_fn: base
+  - image_transform@train_image_transform: resize
+  - image_transform@test_image_transform: resize
   - _self_
 
 log_root: logs
@@ -35,3 +37,8 @@ seed: 0
 wandb:
   project: bayesadapt
   name: run
+
+# Optional class-balanced training subset; independent of the model seed.
+train_subset:
+  samples_per_class: null
+  seed: 0

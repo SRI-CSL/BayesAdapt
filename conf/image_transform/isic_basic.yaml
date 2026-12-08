@@ -1,0 +1,13 @@
+_target_: torchvision.transforms.v2.Compose
+transforms:
+  - _target_: torchvision.transforms.v2.RandomHorizontalFlip
+    p: 0.5
+  - _target_: torchvision.transforms.v2.RandomVerticalFlip
+    p: 0.5
+  - _target_: torchvision.transforms.v2.RandomRotation
+    degrees: 180
+  - _target_: torchvision.transforms.v2.ColorJitter
+    brightness: 0.1
+    contrast: 0.1
+  - _target_: bayesadapt.datasets.transforms.ResizeLongestSide
+    max_size: 448

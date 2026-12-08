@@ -1,0 +1,2 @@
+_target_: bayesadapt.datasets.transforms.ResizeLongestSide
+max_size: 224

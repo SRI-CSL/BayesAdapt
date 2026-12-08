@@ -5,8 +5,10 @@ from bayesadapt.lorawrappers import VILoraWrapper
 from .trainer import Trainer
 
 class VITrainer(Trainer):
-    def load_optimizer(self):
-        super().load_optimizer()
+    def load_optimizer(self, num_training_samples=None):
+        super().load_optimizer(num_training_samples=num_training_samples)
+        if num_training_samples is None:
+            num_training_samples = len(self.trainloader.dataset)
         self.kl_optimizer = instantiate(
             self.cfg.optim.kl_optimizer, 
             self.model.parameters()
@@ -14,7 +16,7 @@ class VITrainer(Trainer):
         self.kl_scheduler = instantiate(
             self.cfg.optim.kl_scheduler, 
             self.kl_optimizer, 
-            num_samples=len(self.trainloader.dataset)
+            num_samples=num_training_samples
         )
 
     def train_step(self, batch):

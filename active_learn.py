@@ -24,6 +24,9 @@ def bald(logits):
 
 @hydra.main(config_path="./conf", config_name="default", version_base=None)
 def main(cfg):
+    subset = cfg.get('train_subset')
+    if subset and subset.get('samples_per_class') is not None:
+        raise ValueError("Active learning selects its own training examples. Remove the train_subset override.")
     print(cfg)
     set_seed(cfg.seed)
     pool_dataset = instantiate(cfg.train_dataset, split='train')

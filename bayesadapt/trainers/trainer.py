@@ -11,6 +11,7 @@ from tqdm import tqdm, trange
 from accelerate.utils import set_seed
 from peft import get_peft_model
 from transformers import AutoModelForCausalLM, AutoConfig, BitsAndBytesConfig, AutoProcessor
+from bayesadapt.datasets.subset import ClassBalancedSubset
 from bayesadapt.utils import average_log_probs, brier_score, move_to_device, cycle
 from peft.tuners.lora import LoraLayer, Linear, Linear4bit, Linear8bitLt
 from torchmetrics.functional import calibration_error, accuracy
@@ -84,6 +85,9 @@ class Trainer:
             f"seed{self.cfg.seed}",
             self.trainset_name,
         )
+        subset = self.cfg.get('train_subset')
+        if subset and subset.samples_per_class is not None:
+            expdir = os.path.join(expdir, f"balanced{subset.samples_per_class}_subsetseed{subset.seed}")
         return expdir
 
     @property
@@ -123,6 +127,10 @@ class Trainer:
     def model_class(self):
         if 'Qwen3-VL' in self.cfg.hf_model:
             from transformers import Qwen3VLForConditionalGeneration as model_class
+        elif 'Qwen3.5' in self.cfg.hf_model:
+            from transformers import AutoModelForMultimodalLM as model_class
+        elif 'gemma-4' in self.cfg.hf_model:
+            from transformers import AutoModelForMultimodalLM as model_class
         elif 'gemma-3' in self.cfg.hf_model:
             from transformers import Gemma3ForConditionalGeneration as model_class
         else:
@@ -154,6 +162,7 @@ class Trainer:
         #following the approach of Laplace LoRA
         #we only keep the classifier weights for the target classes
         #this often saves a lot of memory
+        #TODO: do all lm_heads not have a bias? worth checking
         if self.class_ids is not None:
             classifier_weights = self._model.lm_head.weight.detach().clone()
             new_head = torch.nn.Linear(
@@ -219,7 +228,7 @@ class Trainer:
             'num_base': num_base_params
         }
 
-    def load_optimizer(self):
+    def load_optimizer(self, num_training_samples=None):
         decay_params, no_decay_params = [], []
         for n, p in self.model.named_parameters():
             if p.requires_grad:
@@ -241,34 +250,59 @@ class Trainer:
             padding_side='left'
         )
 
+    def build_collate_fn(self, image_transform):
+        kwargs = {}
+        collate_name = HydraConfig.get().runtime.choices.collate_fn
+        if collate_name == "vlm":
+            kwargs["image_transform"] = instantiate(image_transform)
+        return instantiate(self.cfg.collate_fn, self.processor, **kwargs)
+
     def update_dataloaders(self, train_dataset=None, test_dataset=None):
+        eval_batch_size = self.cfg.get('evaluation_batch_size')
         if train_dataset is not None:
             self.trainloader = torch.utils.data.DataLoader(
                 train_dataset,
                 batch_size=self.cfg.optim.batch_size,
                 shuffle=True,
                 num_workers=0,
-                collate_fn=instantiate(self.cfg.collate_fn, self.processor)
+                collate_fn=self.build_collate_fn(self.cfg.train_image_transform)
             )
+            self.train_eval_loader = None
+            if eval_batch_size is not None:
+                self.train_eval_loader = torch.utils.data.DataLoader(
+                    train_dataset, batch_size=eval_batch_size, shuffle=False,
+                    collate_fn=self.trainloader.collate_fn,
+                )
         if test_dataset is not None:
             self.testloader = torch.utils.data.DataLoader(
                 test_dataset,
-                batch_size=self.cfg.optim.batch_size,
+                batch_size=self.cfg.optim.batch_size if eval_batch_size is None else eval_batch_size,
                 shuffle=False,
                 num_workers=0,
-                collate_fn=instantiate(self.cfg.collate_fn, self.processor)
+                collate_fn=self.build_collate_fn(self.cfg.test_image_transform)
             )
         
     def load_dataloaders(self):
         train_dataset = instantiate(self.cfg.train_dataset, split=self.cfg.optim.train_split)
+        subset = self.cfg.get('train_subset')
+        if subset and subset.samples_per_class is not None:
+            train_dataset = ClassBalancedSubset(
+                train_dataset, subset.samples_per_class, seed=subset.seed,
+            )
+            with open(os.path.join(self.expdir, 'train_subset.json'), 'w') as file:
+                json.dump(train_dataset.manifest, file, indent=2, default=str)
+                file.write('\n')
         test_dataset = instantiate(self.cfg.test_dataset, split='test')
         self.update_dataloaders(train_dataset, test_dataset)
 
-    def save_model(self):
+    def save_model(self, output_dir=None):
+        if output_dir is None:
+            output_dir = self.expdir
+        os.makedirs(output_dir, exist_ok=True)
         sd = self.model.state_dict()
         sd = {k: v for k, v in sd.items() if 'lora_' in k}
-        torch.save(sd, os.path.join(self.expdir, "state_dict.pt"))
-        print(f"Model saved to {self.expdir}")
+        torch.save(sd, os.path.join(output_dir, "state_dict.pt"))
+        print(f"Model saved to {output_dir}")
 
     def compute_feats(self, inputs):
         try:
@@ -370,10 +404,13 @@ class Trainer:
             os.makedirs(self.evaldir, exist_ok=True)
 
         results = []
+        if use_train:
+            dataloader = self.trainloader if self.train_eval_loader is None else self.train_eval_loader
+        else:
+            dataloader = self.testloader
         seeds = torch.arange(self.cfg.seed, self.cfg.seed + self.cfg.n_eval_trials)
         for seed in seeds:
             set_seed(seed.item())
-            dataloader = self.trainloader if use_train else self.testloader
             test_logits, test_labels, test_ids, elapsed_times, peak_memories = [], [], [], [], []
             for batch in tqdm(dataloader, desc="Testing", disable=not self.cfg.pbar):
                 batch = move_to_device(batch, self.device)
@@ -408,6 +445,12 @@ class Trainer:
             
             metric_kwargs = {'task': 'multiclass', 'num_classes': len(self.class_ids)}
             result['ACC'] = accuracy(test_preds, test_labels, **metric_kwargs).item()
+            result['BalancedACC'] = accuracy(
+                test_preds,
+                test_labels,
+                average='macro',
+                **metric_kwargs,
+            ).item()
             result['ECE'] = calibration_error(test_probs, test_labels, n_bins=15, **metric_kwargs).item()
             result['NLL'] = F.nll_loss(test_logprobs, test_labels, reduction="mean").item()
             result['Brier'] = brier_score(test_probs, test_labels).item()

@@ -1,0 +1,5 @@
+_target_: bayesadapt.datasets.isic2019.ISIC2019
+root: null
+download: true
+download_timeout: 7200
+include_metadata: false
