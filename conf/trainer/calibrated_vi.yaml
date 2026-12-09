@@ -1,0 +1,2 @@
+_target_: bayesadapt.trainers.CalibratedVITrainer
+_recursive_: False

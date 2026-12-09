@@ -1,0 +1,20 @@
+defaults:
+  - default
+  - _self_
+
+# Default SWAG schedule for unwrapped LoRA (SWAG-LoRA); use optim=loraxs_swag for B-LoRA-XS
+nll_optimizer:
+  _target_: torch.optim.AdamW
+  lr: 1.0e-4
+  eps: 1.0e-6
+
+swag_start_ratio: 0.7
+swag_collect_freq: 50
+swag_max_rank: 20
+swag_cov_mat: true
+swag_scale: 1.0
+swag_half_cov: true
+swag_lr: 1.0e-4
+swag_anneal_steps: 100
+swag_anneal_strategy: linear
+swag_eval_mean_only: false

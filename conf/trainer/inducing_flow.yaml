@@ -1,0 +1,2 @@
+_target_: bayesadapt.trainers.InducingFlowTrainer
+_recursive_: False

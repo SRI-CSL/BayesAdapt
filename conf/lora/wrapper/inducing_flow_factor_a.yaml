@@ -1,0 +1,20 @@
+defaults:
+  - default
+
+_partial_: true
+_target_: bayesadapt.lorawrappers.InducingFlowLoraWrapper
+# Clean all-layer Bayesian variant: InducingFlowLinear on lora_A with zero-init deterministic lora_B
+mode: factor_a
+inducing_rows: 9
+inducing_cols: 9
+prior_sd: 0.2
+init_lamda: 0.001
+learn_lamda: true
+max_lamda: 0.03
+whitened_u: true
+max_sd_u: 0.1
+sqrt_width_scaling: false
+cache_cholesky: true
+flow_hidden_features: 16
+flow_dropout: 0.1
+fix_cholesky_cache: false

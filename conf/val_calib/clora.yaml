@@ -1,0 +1,11 @@
+defaults:
+  - none
+  - _self_
+
+enabled: true
+early_stop: true
+criterion: acc_ece
+acc_thresh: 0.55
+eval_per_steps: 250
+temp_scale: true
+temp_mode: mean_logit

@@ -1,0 +1,3 @@
+_target_: bayesadapt.datasets.scienceqa.ScienceQA
+grade_min: 12
+grade_max: 12

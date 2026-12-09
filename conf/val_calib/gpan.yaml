@@ -1,0 +1,10 @@
+defaults:
+  - none
+  - _self_
+
+enabled: true
+early_stop: true
+criterion: nll
+acc_thresh: 0.55
+eval_per_steps: 250
+temp_scale: false

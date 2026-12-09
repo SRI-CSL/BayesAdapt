@@ -1,0 +1,23 @@
+# Paper-faithful LoRA-XS / B-LoRA-XS target modules (attention + MLP projections, r=16)
+# Still ~23x fewer trainable params than standard r=8 q/v/lm_head LoRA.
+checkpoint: null
+requires_grad: true
+load_mle_checkpoint: false
+
+config:
+  _target_: peft.LoraConfig
+  task_type: CAUSAL_LM
+  inference_mode: false
+  init_lora_weights: true
+  r: 16
+  lora_dropout: 0.0
+  exclude_modules: ".*(vision_tower|audio_tower).*"
+  target_modules:
+    - lm_head
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj

@@ -1,0 +1,16 @@
+defaults:
+  - swag
+  - _self_
+
+# Calibrated LR and SWAG scale for compact r x r LoRA-XS cores (+lora=loraxs +lora/wrapper=loraxs).
+# Note: 2e-3 can destabilize 4B+ binary tasks because ||lora_A||_F = ||Sigma_r||_F grows with model width;
+# 3e-4 / 2e-4 (scale=2.0) is safe across 0.6B-8B (use 1.5e-4 for 4B/8B binary tasks, 1e-3-2e-3 for
+# cold-start multi-class tasks such as 8-class BloodMNIST).
+nll_optimizer:
+  _target_: torch.optim.AdamW
+  lr: 3.0e-4
+  eps: 1.0e-6
+
+swag_start_ratio: 0.5
+swag_lr: 2.0e-4
+swag_scale: 2.0

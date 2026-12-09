@@ -1,0 +1,2 @@
+_target_: bayesadapt.trainers.SeqLoraTrainer
+_recursive_: False

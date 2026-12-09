@@ -1,0 +1,11 @@
+defaults:
+  - default
+
+_partial_: true
+_target_: bayesadapt.lorawrappers.GPanLoraWrapper
+eps: 0.05
+beta: 0.2
+deg: 3
+lengthscale: 1.0
+grid_bounds: [-1.0, 1.0]
+hidden_dim: 64

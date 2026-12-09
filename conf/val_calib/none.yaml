@@ -1,0 +1,14 @@
+enabled: false
+early_stop: false
+temp_scale: false
+temp_mode: bma
+criterion: nll
+acc_thresh: 0.0
+eval_per_steps: 250
+max_val_samples: 500
+fallback_split_ratio: 0.15
+val_seed: 0
+init_temp: 1.5
+temp_lr: 0.1
+temp_max_iter: 50
+early_stop_deterministic: false

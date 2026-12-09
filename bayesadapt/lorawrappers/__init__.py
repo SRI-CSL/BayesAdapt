@@ -6,3 +6,8 @@ from .blob import *
 from .scalabl import *
 from .tfb import *
 from .tempscale import *
+from .contextual_vi import *
+from .clora import *
+from .gpan_lora import *
+from .loraxs import *
+from .inducing_flow import *

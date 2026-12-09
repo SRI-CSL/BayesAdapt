@@ -1,0 +1,7 @@
+defaults:
+  - contextual_vi
+  - _self_
+
+# Matches upstream GPan-LoRA (kl * pi * 1e-4)
+kl_scale: 1.0e-4
+nll_scale: 1.0

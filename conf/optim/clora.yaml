@@ -1,0 +1,7 @@
+defaults:
+  - contextual_vi
+  - _self_
+
+# Matches upstream C-LoRA (kl * (1/65) * pi * 1e-6)
+kl_scale: 1.53846153846e-8
+nll_scale: 2.0

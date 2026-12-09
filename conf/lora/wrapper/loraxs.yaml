@@ -1,0 +1,18 @@
+defaults:
+  - default
+
+_partial_: true
+_target_: bayesadapt.lorawrappers.LoRAXSWrapper
+target_modules:
+  - lm_head
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - gate_proj
+  - up_proj
+  - down_proj
+core_init_std: 1.0e-5
+svd_n_iter: 10
+svd_oversample: 16
+exact_svd_threshold: 64

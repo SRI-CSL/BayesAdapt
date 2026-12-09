@@ -1,0 +1,7 @@
+defaults:
+  - none
+  - _self_
+
+enabled: true
+temp_scale: true
+temp_mode: bma

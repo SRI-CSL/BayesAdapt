@@ -1,0 +1,29 @@
+defaults:
+  - default
+  - _self_
+
+n_slices: 10
+slice_order_key: null
+kfac_batch_size: 4
+max_kfac_samples_per_slice: 256
+n_kfac: 8
+lr_threshold: 256
+subspace_dim_per_module: 64
+lambda_damp: 1.0e-4
+mu_obs_batches: 32
+mu_obs_scale: 2.0
+q_mode: module_constant
+s_q: 1.0
+p1_var: 1.0
+module_q_clip_min: 0.5
+module_q_clip_max: 2.0
+module_q_shrink_exponent: 0.05
+disable_dropout: true
+
+auto_tau: true
+posterior_tau: 0.625
+tau_search_max: 2.0
+tau_anchor_size: 500
+tau_anchor_n_samples: 16
+kl_target_low: 0.05
+kl_target_high: 0.0525
