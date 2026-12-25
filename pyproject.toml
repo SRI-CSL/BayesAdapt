@@ -3,7 +3,7 @@ name = "BayesAdapt"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-license = "MIT"
+license = "BSD-3-Clause"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.12"
 dependencies = [
