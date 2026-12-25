@@ -6,7 +6,8 @@ from torchvision.datasets import MNIST as TorchMNIST
 prompt_template = "Which numerical digit is shown in the image? Output the digit from 0 to 9 only."
 class MNIST(Dataset):
     labels = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
-    def __init__(self, root='images/mnist', split='train'):
+    def __init__(self, root='images/mnist', split='train', transforms=None):
+        self.transforms = transforms
         self.root = root
         if split not in ['train', 'validation', 'test']:
             raise ValueError(f"Unknown split: {split}")
@@ -28,9 +29,14 @@ class MNIST(Dataset):
     
     def __getitem__(self, idx):
         image, label = self.data[idx]
-        return {
+        sample = {
             'prompt': prompt_template.strip(),
             'label': label,
             'image': image,
             'question_id': f"{self.split}_{idx}"
         }
+
+        if self.transforms is not None:
+            sample = self.transforms(sample)
+
+        return sample

@@ -26,7 +26,8 @@ def add_gaussian_noise(image, sigma=0.0, per_channel=False, rng=None):
 prompt_template = "Answer the following question as Yes or No only.\n{question}"
 class SLAKE(Dataset):
     labels = ['Yes', 'No']
-    def __init__(self, split='train', root='./images/slake', noise_std=0.0):
+    def __init__(self, split='train', root='./images/slake', noise_std=0.0, transforms=None):
+        self.transforms = transforms
         if split not in ['train', 'validation', 'test']:
             raise ValueError(f"Unknown split: {split}")
 
@@ -50,9 +51,14 @@ class SLAKE(Dataset):
         image = Image.open(img_path)
         prompt = prompt_template.format(question=item['question'])
         image = add_gaussian_noise(image, sigma=self.noise_std, per_channel=False)
-        return {
+        sample = {
             'prompt': prompt.strip(),
             'label': self.labels.index(item['answer']),
             'image': image,
             'question_id': item['qid']
         }
+
+        if self.transforms is not None:
+            sample = self.transforms(sample)
+
+        return sample

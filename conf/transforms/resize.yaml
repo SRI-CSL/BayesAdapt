@@ -1,0 +1,4 @@
+_target_: bayesadapt.datasets.transforms.Compose
+transforms:
+  - _target_: bayesadapt.datasets.transforms.ResizeImage
+    max_size: 224

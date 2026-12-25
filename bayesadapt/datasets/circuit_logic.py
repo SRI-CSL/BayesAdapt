@@ -4,7 +4,8 @@ import reasoning_gym
 
 class CircuitLogic(Dataset):
     labels = ['0', '1']
-    def __init__(self, split='train', representation='expression'):
+    def __init__(self, split='train', representation='expression', transforms=None):
+        self.transforms = transforms
         if split not in ['train', 'validation', 'test']:
             raise ValueError(f"Unknown split: {split}")
 
@@ -49,8 +50,13 @@ class CircuitLogic(Dataset):
     
     def __getitem__(self, idx):
         item = self.data[idx]
-        return {
+        sample = {
             'prompt': item['prompt'].strip(),
             'label': self.labels.index(item['answer']),
             'question_id': item['question_id']
         }
+
+        if self.transforms is not None:
+            sample = self.transforms(sample)
+
+        return sample

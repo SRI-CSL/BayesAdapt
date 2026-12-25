@@ -4,7 +4,8 @@ from torch.utils.data import Dataset, DataLoader
 prompt_template = "Answer the multiple choice question below. Output the letter of your choice only.\n{question}"
 class MMStar(Dataset):
     labels = ['A', 'B', 'C', 'D']
-    def __init__(self, split='train'):
+    def __init__(self, split='train', transforms=None):
+        self.transforms = transforms
         if split not in ['train', 'validation', 'test']:
             raise ValueError(f"Unknown split: {split}")
 
@@ -30,9 +31,14 @@ class MMStar(Dataset):
         item = self.data[idx]
         prompt = prompt_template.format(question=item['question'])
 
-        return {
+        sample = {
             'prompt': prompt.strip(),
             'label': self.labels.index(item['answer']),
             'image': item['image'],
             'question_id': item['index']
         }
+
+        if self.transforms is not None:
+            sample = self.transforms(sample)
+
+        return sample

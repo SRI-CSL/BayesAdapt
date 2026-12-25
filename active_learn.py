@@ -26,9 +26,11 @@ def bald(logits):
 def main(cfg):
     print(cfg)
     set_seed(cfg.seed)
-    pool_dataset = instantiate(cfg.train_dataset, split='train')
+    train_transforms = instantiate(cfg.train_transforms)
+    test_transforms = instantiate(cfg.test_transforms)
+    pool_dataset = instantiate(cfg.train_dataset, split='train', transforms=test_transforms)
     pool_ids = pool_dataset.data['question_id']
-    test_dataset = instantiate(cfg.test_dataset, split='test')
+    test_dataset = instantiate(cfg.test_dataset, split='test', transforms=test_transforms)
     id_key = 'question_id'
     num_select = 10
     initial_train_ids = np.random.choice(
@@ -36,7 +38,7 @@ def main(cfg):
         size=num_select,
         replace=False
     ).tolist()
-    train_dataset = instantiate(cfg.train_dataset, split='train')
+    train_dataset = instantiate(cfg.train_dataset, split='train', transforms=train_transforms)
     train_dataset.data = pool_dataset.data.filter(lambda x: x[id_key] in initial_train_ids)
     pool_dataset.data = pool_dataset.data.filter(lambda x: x[id_key] not in initial_train_ids)
 
@@ -47,7 +49,7 @@ def main(cfg):
             size=num_select,
             replace=False
         ).tolist()
-        val_dataset = instantiate(cfg.train_dataset, split='train')
+        val_dataset = instantiate(cfg.train_dataset, split='train', transforms=test_transforms)
         val_dataset.data = pool_dataset.data.filter(lambda x: x[id_key] in val_ids)
         pool_dataset.data = pool_dataset.data.filter(lambda x: x[id_key] not in val_ids)
 
@@ -68,7 +70,7 @@ def main(cfg):
         pool_ids = pool_dataset.data[id_key]
         if len(pool_ids) > 1000:
             sampled_pool_ids = np.random.choice(pool_ids, size=1000, replace=False).tolist()
-            sampled_pool_dataset = instantiate(cfg.train_dataset, split='train')
+            sampled_pool_dataset = instantiate(cfg.train_dataset, split='train', transforms=test_transforms)
             sampled_pool_dataset.data = pool_dataset.data.filter(lambda x: x[id_key] in sampled_pool_ids)
         else:
             sampled_pool_dataset = pool_dataset

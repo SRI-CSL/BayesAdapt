@@ -5,7 +5,8 @@ prompt_template = "Answer the multiple choice question below. Output the letter 
 class ARC(Dataset):
     labels = ['A', 'B', 'C', 'D', 'E']
     difficulties = ['easy', 'challenge']
-    def __init__(self, difficulty='easy', split='train'):
+    def __init__(self, difficulty='easy', split='train', transforms=None):
+        self.transforms = transforms
         if difficulty not in self.difficulties:
             raise ValueError(f"Unknown difficulty: {difficulty}")
 
@@ -37,8 +38,13 @@ class ARC(Dataset):
         for letter, choice in zip(label_choices, text_choices):
             prompt += f"{letter}) {choice}\n"
 
-        return {
+        sample = {
             'prompt': prompt.strip(),
             'label': label,
             'question_id': item['id']
         }
+
+        if self.transforms is not None:
+            sample = self.transforms(sample)
+
+        return sample

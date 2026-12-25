@@ -35,6 +35,34 @@ By default, this will automatically save a trained adapter and evaluation result
 
 ```logs/Qwen/Qwen3-8B/16bit/mle/rank8/instruct/seed0/winogrande_s```
 
+### Dataset transforms
+
+Each transform takes a sample dictionary and returns a sample dictionary.
+`Compose` applies transforms in order before collation. Both training and evaluation
+default to [resize.yaml](conf/transforms/resize.yaml), which limits the longest
+image side to 224 pixels, preserves aspect ratio, and leaves smaller images and
+text-only samples unchanged.
+
+To train on SLAKE at up to 448 pixels while keeping evaluation at 224, run
+
+```bash
+python train_and_evaluate.py \
+    +lora=default \
+    hf_model=Qwen/Qwen3-VL-8B-Instruct \
+    dataset@train_dataset=slake \
+    collate_fn=vlm \
+    train_transforms.transforms.0.max_size=448 \
+    log_root=logs/slake_train448
+```
+
+Use `test_transforms.transforms.0.max_size` to change evaluation separately.
+Choose a distinct `log_root` when comparing transforms because the default
+experiment path omits transform settings.
+
+To define a pipeline, copy `conf/transforms/resize.yaml` to a new file in the
+same directory and edit its ordered list of transforms. For example, select
+`custom.yaml` for training with `transforms@train_transforms=custom`.
+
 ### 🎁 Wrapping LoRA
 From here its straightforward to apply a ```lorawrapper```. For example, for BLoB on the SLAKE dataset:
 ```bash

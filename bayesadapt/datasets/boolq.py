@@ -7,7 +7,8 @@ Question: {question}?"""
 
 class BoolQ(Dataset):
     labels = ['false', 'true']
-    def __init__(self, split='train'):
+    def __init__(self, split='train', transforms=None):
+        self.transforms = transforms
         #boolq has no test set
         #so following prior work, we use validation as test
         if split == 'test':
@@ -30,8 +31,13 @@ class BoolQ(Dataset):
             passage=item['passage'],
             question=item['question'],
         )
-        return {
+        sample = {
             'prompt': prompt,
             'label': int(item['answer']),
             'question_id': f"{self.split}_{idx}"
         }
+
+        if self.transforms is not None:
+            sample = self.transforms(sample)
+
+        return sample
