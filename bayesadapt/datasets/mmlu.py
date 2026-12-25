@@ -6,7 +6,8 @@ prompt_template = "Answer the multiple choice question below. Output the letter 
 
 class MMLU(Dataset):
     labels = ['A', 'B', 'C', 'D']
-    def __init__(self, split='test', topic=None, remove_errors=True):
+    def __init__(self, split='test', topic=None, remove_errors=True, transforms=None):
+        self.transforms = transforms
         if split not in ['test']:
             raise ValueError(f"Unknown split: {split}")        
         
@@ -36,16 +37,22 @@ class MMLU(Dataset):
         prompt = prompt_template.format(question=item['question'])
         for letter, choice in zip(self.labels, item['choices']):
             prompt += f"{letter}) {choice}\n"
-        return {
+        sample = {
             'prompt': prompt.strip(),
             'label': item['answer'],
             'question_id': f"{self.topic}_{self.split}_{idx}",
         }
 
+        if self.transforms is not None:
+            sample = self.transforms(sample)
+
+        return sample
+
 
 class MMLUPro(Dataset):
     labels = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']
-    def __init__(self, split='test', split_fname=None):
+    def __init__(self, split='test', split_fname=None, transforms=None):
+        self.transforms = transforms
         if split not in ['test', 'validation', 'train']:
             raise ValueError(f"Unknown split: {split}")
         if split == 'train':
@@ -67,8 +74,13 @@ class MMLUPro(Dataset):
         for letter, choice in zip(self.labels, item['options']):
             prompt += f"{letter}) {choice}\n"
 
-        return {
+        sample = {
             'prompt': prompt.strip(),
             'label': item['answer_index'],
             'question_id': item['question_id'],
         }
+
+        if self.transforms is not None:
+            sample = self.transforms(sample)
+
+        return sample

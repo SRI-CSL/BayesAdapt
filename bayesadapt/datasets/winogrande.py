@@ -10,7 +10,8 @@ B) {option2}"""
 class Winogrande(Dataset):
     labels = ['A', 'B']
     sizes = ['xs', 's', 'm', 'l', 'xl']
-    def __init__(self, size='s', split='train'):
+    def __init__(self, size='s', split='train', transforms=None):
+        self.transforms = transforms
         if size == 'xl':
             raise ValueError("instances unique to winogrande_xl are being used for validation")
 
@@ -45,8 +46,13 @@ class Winogrande(Dataset):
             option1=item['option1'],
             option2=item['option2']
         )
-        return {
+        sample = {
             'prompt': prompt,
             'label': int(item['answer']) - 1, #map '1','2' to 0,1
             'question_id': idx
         }
+
+        if self.transforms is not None:
+            sample = self.transforms(sample)
+
+        return sample

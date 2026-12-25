@@ -4,6 +4,8 @@ defaults:
   - optim: default
   - trainer: default
   - collate_fn: base
+  - transforms@train_transforms: resize
+  - transforms@test_transforms: resize
   - _self_
 
 log_root: logs

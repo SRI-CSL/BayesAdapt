@@ -260,8 +260,16 @@ class Trainer:
             )
         
     def load_dataloaders(self):
-        train_dataset = instantiate(self.cfg.train_dataset, split=self.cfg.optim.train_split)
-        test_dataset = instantiate(self.cfg.test_dataset, split='test')
+        train_dataset = instantiate(
+            self.cfg.train_dataset,
+            split=self.cfg.optim.train_split,
+            transforms=instantiate(self.cfg.train_transforms),
+        )
+        test_dataset = instantiate(
+            self.cfg.test_dataset,
+            split='test',
+            transforms=instantiate(self.cfg.test_transforms),
+        )
         self.update_dataloaders(train_dataset, test_dataset)
 
     def save_model(self):

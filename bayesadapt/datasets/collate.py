@@ -1,17 +1,5 @@
 import torch
-from PIL import Image
 
-def resize_down_only(image, max_size=224):
-    width, height = image.size
-    scaling_factor = min(1.0, max_size / width, max_size / height)
-    
-    # If factor is 1, no resizing is needed
-    if scaling_factor == 1.0:
-        return image
-    
-    new_width = int(width * scaling_factor)
-    new_height = int(height * scaling_factor)
-    return image.resize((new_width, new_height), Image.LANCZOS)
 
 def base_collate_fn(tokenizer, batch):
     question_ids = [iten['question_id'] for iten in batch]
@@ -31,7 +19,7 @@ def vlm_collate_fn(tokenizer, batch):
     question_ids = [iten['question_id'] for iten in batch]
     messages = []
     for item in batch:
-        image = resize_down_only(item['image'], max_size=224)
+        image = item['image']
         content = [{'type': 'image', 'image': image},
                    {'type': 'text', 'text': item['prompt']}]
         messages.append([{"role": "user", "content": content}])
