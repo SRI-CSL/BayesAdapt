@@ -1,7 +1,7 @@
 [project]
 name = "BayesAdapt"
 version = "0.1.0"
-description = "Add your description here"
+description = "A library for Bayesian adaptation of foundation models."
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
