@@ -1,0 +1,14 @@
+# @package _global_
+defaults:
+  - override /dataset@train_dataset: slake
+  - override /collate_fn: vlm
+  - override /transforms@test_transforms: gaussian_noise
+
+# Keep the result paths used by plot_noisy_slake.
+eval_name: noisy_slake${test_transforms.transforms.0.sigma}
+n_eval_trials: 10
+
+hydra:
+  sweeper:
+    params:
+      test_transforms.transforms.0.sigma: 1,2,4,8,16,32,64,128

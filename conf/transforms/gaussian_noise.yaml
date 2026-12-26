@@ -1,0 +1,6 @@
+_target_: bayesadapt.datasets.transforms.Compose
+transforms:
+  - _target_: bayesadapt.datasets.transforms.GaussianNoise
+    sigma: 16
+  - _target_: bayesadapt.datasets.transforms.ResizeImage
+    max_size: 224
