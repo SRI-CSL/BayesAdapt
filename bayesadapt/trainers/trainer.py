@@ -88,8 +88,9 @@ class Trainer:
 
     @property
     def evaldir(self):
-        if self.trainset_name != self.testset_name:
-            evaldir = os.path.join(self.expdir, 'results', 'ood', self.testset_name)
+        eval_name = self.cfg.get('eval_name', self.testset_name)
+        if self.trainset_name != eval_name:
+            evaldir = os.path.join(self.expdir, 'results', 'ood', eval_name)
         else:
             evaldir = os.path.join(self.expdir, 'results', 'id')
         return evaldir

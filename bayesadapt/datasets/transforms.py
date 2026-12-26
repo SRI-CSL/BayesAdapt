@@ -1,3 +1,4 @@
+import numpy as np
 from PIL import Image
 
 
@@ -31,4 +32,28 @@ class ResizeImage:
 
         size = (max(1, int(width * scale)), max(1, int(height * scale)))
         sample["image"] = image.resize(size, Image.Resampling.LANCZOS)
+        return sample
+
+
+class GaussianNoise:
+    """Add Gaussian noise in 0–255 pixel units before resizing."""
+
+    def __init__(self, sigma, per_channel=False):
+        if sigma < 0:
+            raise ValueError("sigma must be non-negative")
+        self.sigma = sigma
+        self.per_channel = per_channel
+
+    def __call__(self, sample):
+        if self.sigma == 0 or "image" not in sample:
+            return sample
+
+        pixels = np.asarray(sample["image"], dtype=np.float32)
+        shape = pixels.shape
+        if pixels.ndim == 3 and not self.per_channel:
+            shape = (*shape[:2], 1)
+
+        noise = np.random.normal(0, self.sigma, size=shape).astype(np.float32)
+        noisy = np.clip(pixels + noise, 0, 255).astype(np.uint8)
+        sample["image"] = Image.fromarray(noisy)
         return sample
