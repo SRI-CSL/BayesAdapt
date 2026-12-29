@@ -1,0 +1,2 @@
+_target_: bayesadapt.trainers.contextual_vi_trainer.ContextualVITrainer
+_recursive_: false

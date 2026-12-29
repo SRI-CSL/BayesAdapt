@@ -27,7 +27,39 @@ class BLoBNLLScheduler(_LRScheduler):
             )
         return [base_lr * factor for base_lr in self.base_lrs]
 
-#implementation of scheduler from BLoB paper
+
+def blob_kl_period(num_samples, batch_size, gamma):
+    return int(100 * (num_samples ** (math.pi / gamma)) / batch_size)
+
+
+def blob_kl_weight(step, period, use_exponential=True, denom=None):
+    """Cyclic BLoB weight for a zero-based step, independent of the learning rate."""
+    if not use_exponential:
+        return 1.0 / period
+    if denom is None:
+        denom = 2 ** (period + 1) - 1
+    i = (step % period) + 1
+    return 2 ** i / denom
+
+
+class KLWeightScheduler:
+    """Cycle the KL loss weight once per training step."""
+
+    def __init__(self, num_samples, batch_size, gamma, use_exponential=True):
+        self.period = blob_kl_period(num_samples, batch_size, gamma)
+        if self.period < 1:
+            raise ValueError("KL cycle must contain at least one step")
+        self.use_exponential = use_exponential
+        self._denom = 2 ** (self.period + 1) - 1
+        self._step = 0
+
+    def get_weight(self):
+        return blob_kl_weight(self._step, self.period, self.use_exponential, self._denom)
+
+    def step(self):
+        self._step += 1
+
+
 class BLoBKLScheduler(_LRScheduler):
     def __init__(self,
                  optimizer: torch.optim.Optimizer,
@@ -40,7 +72,7 @@ class BLoBKLScheduler(_LRScheduler):
                  last_epoch: int = -1):
         self.warmup_steps   = int(total_steps * warmup_ratio)
         self.total_steps    = total_steps
-        self.M = int(100 * (num_samples ** (math.pi / gamma)) / batch_size)
+        self.M = blob_kl_period(num_samples, batch_size, gamma)
 
         self.use_exponential = use_exponential
         self._denom         = 2 ** (self.M + 1) - 1
@@ -58,12 +90,6 @@ class BLoBKLScheduler(_LRScheduler):
                 0.0,
                 (self.total_steps - step) / max(1, self.total_steps - self.warmup_steps)
             )
-        # 2) π_i
-        if self.use_exponential:
-            i  = (step % self.M) + 1            # 1 … M
-            pi = 2 ** i / self._denom
-        else:
-            pi = 1.0 / self.M
-        self.last_pi = pi                      # expose for logging
-        scale = lin * pi
+        self.last_pi = blob_kl_weight(step, self.M, self.use_exponential, self._denom)
+        scale = lin * self.last_pi
         return [base_lr * scale for base_lr in self.base_lrs]

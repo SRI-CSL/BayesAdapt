@@ -1,0 +1,8 @@
+defaults:
+  - default
+  - _self_
+
+_partial_: true
+_target_: bayesadapt.lorawrappers.clora.CLoraWrapper
+hidden_dim: 64
+beta: 0.2

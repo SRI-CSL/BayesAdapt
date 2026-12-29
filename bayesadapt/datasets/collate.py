@@ -1,3 +1,5 @@
+from inspect import signature
+
 import torch
 
 
@@ -24,13 +26,17 @@ def vlm_collate_fn(tokenizer, batch):
                    {'type': 'text', 'text': item['prompt']}]
         messages.append([{"role": "user", "content": content}])
     
+    # Older Transformers processors accept padding directly.
+    options = {"padding": True}
+    if "processor_kwargs" in signature(tokenizer.apply_chat_template).parameters:
+        options = {"processor_kwargs": options}
     inputs = tokenizer.apply_chat_template(
         messages,
         tokenize=True,
         add_generation_prompt=True,
         return_dict=True,
-        padding=True,
-        return_tensors="pt"
+        return_tensors="pt",
+        **options,
     )
     return inputs, labels, question_ids
 

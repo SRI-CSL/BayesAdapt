@@ -17,6 +17,13 @@ overwrite: false
 
 pbar: true
 
+# Suppress per-request HTTP logs from Hugging Face Hub.
+hydra:
+  job_logging:
+    loggers:
+      httpx:
+        level: WARNING
+
 use_wandb: true
 
 use_val_set: False #TODO: active learning hack for tempscale

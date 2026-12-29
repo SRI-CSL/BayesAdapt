@@ -1,0 +1,52 @@
+# @package _global_
+# C-LoRA on SLAKE with the optimizer schedule from Seq-LoRA's ScienceQA baseline.
+defaults:
+  - clora
+  - override /optim: null
+  - override /dataset@train_dataset: slake
+  - override /collate_fn: vlm
+  - _self_
+
+hf_model: Qwen/Qwen3-VL-8B-Instruct
+seed: 0
+use_wandb: false
+log_root: logs/clora_seq_schedule
+
+lora:
+  config:
+    # Keep dropout off throughout. The reference used 0.05 for 100 steps.
+    lora_dropout: 0.0
+
+optim:
+  train_split: train
+  max_train_steps: 2000
+  batch_size: 8
+  weight_decay: 0.01
+
+  # LoRA factors
+  nll_optimizer:
+    _target_: torch.optim.AdamW
+    lr: 5.0e-5
+    eps: 1.0e-8
+
+  # Contextual network
+  context_optimizer:
+    _target_: torch.optim.SGD
+    lr: 0.01
+
+  # Both optimizers warm up for 120 steps, then decay linearly to zero.
+  nll_scheduler:
+    _target_: transformers.get_linear_schedule_with_warmup
+    num_warmup_steps: 120
+    num_training_steps: ${optim.max_train_steps}
+  context_scheduler: ${optim.nll_scheduler}
+
+  # The reference divides the summed KL penalty by a fixed 65.
+  nll_scale: 1.0
+  kl_reduction: sum
+  kl_scale: 1.5384615384615385e-8  # 1e-6 / 65
+  kl_scheduler:
+    _target_: bayesadapt.schedulers.KLWeightScheduler
+    gamma: 8.0
+    use_exponential: true
+    batch_size: ${optim.batch_size}

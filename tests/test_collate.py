@@ -27,6 +27,20 @@ def test_vlm_collation_preserves_dataset_image_size():
     vlm_collate_fn(processor, batch)
 
     messages = processor.apply_chat_template.call_args.args[0]
+    assert processor.apply_chat_template.call_args.kwargs["padding"] is True
     content = messages[0][0]["content"]
     assert content[0]["image"].size == (448, 320)
     assert content[1]["text"] == "Which digit?"
+
+
+def test_vlm_collation_passes_padding_as_processor_option():
+    class Processor:
+        def apply_chat_template(self, messages, *, processor_kwargs, **kwargs):
+            assert "padding" not in kwargs
+            assert kwargs["return_tensors"] == "pt"
+            return processor_kwargs
+
+    batch = [{"image": Image.new("RGB", (224, 224)), "prompt": "Which digit?",
+              "label": 5, "question_id": 7}]
+    options, _, _ = vlm_collate_fn(Processor(), batch)
+    assert options == {"padding": True}

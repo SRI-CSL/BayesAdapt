@@ -1,0 +1,11 @@
+# @package _global_
+defaults:
+  - /lora: default
+  - /lora/wrapper: clora
+  - override /optim: clora
+  - override /trainer: contextual_vi
+
+quantize_bits: 16
+samples:
+  test:
+    backbone: 10
