@@ -60,3 +60,11 @@ def instruct_collate_fn(tokenizer, batch):
         add_special_tokens=False,
     )
     return prompts, labels, question_ids
+
+
+def closed_choice_collate_fn(tokenizer, batch, max_length=300):
+    """Prompts already include the answer prefix. Preserve option counts for masking."""
+    tokens = tokenizer([row["prompt"] for row in batch], truncation=True, max_length=max_length)
+    inputs = tokenizer.pad(tokens, padding=True, pad_to_multiple_of=8, return_tensors="pt")
+    inputs["num_choices"] = torch.tensor([row["num_choices"] for row in batch])
+    return inputs, torch.tensor([row["label"] for row in batch]), [row["question_id"] for row in batch]

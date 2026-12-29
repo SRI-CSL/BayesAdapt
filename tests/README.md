@@ -34,7 +34,7 @@ python -m pytest 'tests/test_training.py::test_blob[slake]' --run-training -v
 ```
 
 The 8B tests use Qwen3-VL-8B-Instruct on `slake` and Qwen3-8B on `winogrande_s`.
-Choose `test_mle`, `test_mcdropout`, `test_blob`, or `test_scalabl`. Omit the
+Choose `test_mle`, `test_laplace`, `test_mcdropout`, `test_blob`, or `test_scalabl`. Omit the
 bracketed dataset to run both. A separate `test_slake_mle_2b` case uses
 Qwen3-VL-2B-Instruct.
 
@@ -73,3 +73,20 @@ mean. These one-sided tolerances allow for variation in a single training run.
 | Brier score | Up to 0.04 higher |
 
 See [test_training.py](test_training.py) for the reference values and method settings.
+
+## Laplace paper checks
+
+```bash
+python -m pytest tests/test_training.py::test_laplace --run-training -v
+```
+
+Each case trains a fresh 8B MLE adapter, fits the Kronecker Laplace
+approximation and checks all four metrics. The seed 0 runs below used
+an RTX A6000 for WinoGrande Small and an 80 GB A100 for SLAKE.
+
+| Dataset | Source | Accuracy | ECE | NLL | Brier |
+|---|---|---:|---:|---:|---:|
+| WinoGrande Small | BAG paper | 0.760 | 0.189 | 0.605 | 0.414 |
+| WinoGrande Small | Seed 0 | 0.766 | 0.195 | 0.606 | 0.414 |
+| SLAKE | BAG paper | 0.891 | 0.109 | 0.320 | 0.190 |
+| SLAKE | Seed 0 | 0.893 | 0.113 | 0.331 | 0.196 |

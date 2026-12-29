@@ -1,0 +1,18 @@
+# @package _global_
+defaults:
+  - /lora: default
+  - override /dataset@train_dataset: scienceqa
+  - override /collate_fn: closed_choice
+  - override /trainer: laplace
+  - override /optim: laplace
+
+hf_model: Qwen/Qwen3-8B-Base
+seed: 1
+ece_bins: 10
+eval_batch_size: 16
+optim:
+  batch_size: 32
+  predictive_samples: 1000
+  n_steps: 1000
+lora:
+  checkpoint: ???
