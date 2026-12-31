@@ -1,8 +1,10 @@
 import pytest
 import torch
+from hydra import compose, initialize
+from hydra.utils import instantiate
 
 from bayesadapt.datasets import scienceqa
-from bayesadapt.datasets.collate import closed_choice_collate_fn
+from bayesadapt.datasets.collate import base_collate_fn
 from bayesadapt.utils import mask_choices
 
 
@@ -14,24 +16,38 @@ def test_scienceqa_grade_split_and_mask(monkeypatch):
     monkeypatch.setattr(scienceqa, "load_dataset", lambda name: data)
     ds = scienceqa.ScienceQA()
     assert ds.curriculum_levels == [2, 11]
-    assert ds[0]["prompt"].endswith("Which? Choices: A. a B. b Answer:")
+    assert ds[0]["prompt"].endswith("Which? Choices: A. a B. b")
     assert scienceqa.ScienceQA("test", grade12=True).curriculum_levels == [12] * 3
     with pytest.raises(ValueError):
         scienceqa.ScienceQA("train", grade12=True)
 
     class Tokenizer:
         def __call__(self, prompts, **kwargs):
+            assert prompts[0] == ds[0]["prompt"] + " Answer:"
+            assert kwargs["truncation"] and kwargs["max_length"] == 300
             return {"input_ids": [[1] for p in prompts]}
 
         def pad(self, tokens, **kwargs):
+            assert kwargs["pad_to_multiple_of"] == 8
             return {"input_ids": torch.tensor(tokens["input_ids"])}
 
-    inputs, labels, ids = closed_choice_collate_fn(Tokenizer(), [ds[0], ds[1]])
+    assert ds.batch_order([0, 1], Tokenizer(), 300) == [0, 1]
+    inputs, labels, ids = base_collate_fn(Tokenizer(), [ds[0], ds[1]], max_length=300,
+                                          pad_to_multiple_of=8)
     assert labels.tolist() == [1, 1] and ids == [0, 1]
     for shape in [(2, 4), (2, 3, 4)]:
         probs = mask_choices(torch.zeros(shape), inputs["num_choices"]).softmax(-1)
         assert (probs[0, ..., 2:] == 0).all()
         assert (probs[1] == .25).all()
+
+
+@pytest.mark.parametrize("experiment", ["scienceqa_map", "scienceqa_laplace", "seq_lora"])
+def test_scienceqa_uses_base_collator(experiment):
+    with initialize(config_path="../conf", version_base=None):
+        cfg = compose(config_name="default", overrides=[f"+experiment={experiment}"])
+    collate = instantiate(cfg.collate_fn)
+    assert collate.func is base_collate_fn
+    assert collate.keywords == {"max_length": 300, "pad_to_multiple_of": 8}
 
 
 def test_transfer_protocol(monkeypatch):

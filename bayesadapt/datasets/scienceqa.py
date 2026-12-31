@@ -9,6 +9,8 @@ import numpy as np
 from datasets import load_dataset
 from torch.utils.data import Dataset
 
+from .collate import base_prompt
+
 
 class ClosedChoice(Dataset):
     labels = ["A", "B", "C", "D"]
@@ -27,7 +29,8 @@ class ClosedChoice(Dataset):
         options = " ".join(f"{k}. {v}" for k, v in zip(letters, choices, strict=True))
         self.rows.append({
             "prompt": "Select one of the choices that answers the following question:\n"
-                      f"{question} Choices: {options} Answer:",
+                      f"{question} Choices: {options}",
+            "answer_separator": " ",
             "label": label,
             "question_id": len(self.rows),
             "num_choices": len(choices),
@@ -35,8 +38,8 @@ class ClosedChoice(Dataset):
 
     def batch_order(self, indices, tokenizer, max_length):
         """Group similar prompt lengths within the selected examples."""
-        prompts = [self.rows[i]["prompt"] for i in indices]
-        tokens = tokenizer(prompts, truncation=True, max_length=max_length)
+        prompts = [base_prompt(self.rows[i]) for i in indices]
+        tokens = tokenizer(prompts, truncation=max_length is not None, max_length=max_length)
         lengths = dict(zip(indices, map(len, tokens["input_ids"]), strict=True))
         return sorted(indices, key=lengths.__getitem__)
 

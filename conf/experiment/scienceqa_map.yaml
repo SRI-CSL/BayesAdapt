@@ -2,8 +2,11 @@
 defaults:
   - /lora: default
   - override /dataset@train_dataset: scienceqa
-  - override /collate_fn: closed_choice
   - override /trainer: curriculum
+
+collate_fn:
+  max_length: 300
+  pad_to_multiple_of: 8
 
 hf_model: Qwen/Qwen3-8B-Base
 seed: 1

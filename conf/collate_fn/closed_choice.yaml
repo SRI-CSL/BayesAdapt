@@ -1,3 +1,0 @@
-_target_: bayesadapt.datasets.collate.closed_choice_collate_fn
-_partial_: true
-max_length: 300
