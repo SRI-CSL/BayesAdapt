@@ -76,6 +76,13 @@ class Kron:
                  for Fi, Fj in zip(self.kfacs, other.kfacs)]
         return Kron(kfacs)
 
+    def __iadd__(self, other):
+        """Accumulate a batch without allocating another full set of factors."""
+        for running, batch in zip(self.kfacs, other.kfacs, strict=True):
+            for total, factor in zip(running, batch, strict=True):
+                total.add_(factor)
+        return self
+
     def __mul__(self, scalar: Union[float, torch.Tensor]):
         """Multiply all Kronecker factors by scalar.
         The multiplication is distributed across the number of factors

@@ -10,6 +10,7 @@
 defaults:
   - base
 
+predictive_samples: 100000
 prior_precision: 1.0
 subset_of_weights: all
 hessian_structure: kron

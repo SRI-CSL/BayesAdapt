@@ -45,3 +45,12 @@ def split_batch(inputs, labels, num_chunks=1):
         split_batches.append(split_batch)
     
     return split_batches
+
+
+def mask_choices(logits, num_choices):
+    """Mask unused answer tokens for [batch, classes] or [batch, draws, classes]."""
+    if num_choices is None:
+        return logits
+    shape = (len(num_choices),) + (1,) * (logits.ndim - 1)
+    invalid = torch.arange(logits.size(-1), device=logits.device) >= num_choices.view(shape)
+    return logits.masked_fill(invalid, torch.finfo(logits.dtype).min)

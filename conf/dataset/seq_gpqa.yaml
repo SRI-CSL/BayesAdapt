@@ -1,0 +1,3 @@
+_target_: bayesadapt.datasets.scienceqa.ScienceTransfer
+task: gpqa
+seed: ${seed}

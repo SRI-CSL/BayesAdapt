@@ -7,57 +7,59 @@ from asdl.matrices import (
 )
 from asdl.grad_maker import LOSS_MSE, LOSS_CROSS_ENTROPY
 from asdl.fisher import FisherConfig, get_fisher_maker
-# from asdl.fisher import calculate_fisher
 from asdl.hessian import HessianMaker, HessianConfig
-from asdl.gradient import batch_gradient
-
-# from asdl import FISHER_EXACT, FISHER_MC #, COV
-# from asdl import SHAPE_KRON, SHAPE_DIAG, SHAPE_FULL
-# from asdl import fisher_for_cross_entropy
-# from asdl.hessian import hessian_eigenvalues, hessian_for_loss
-# from asdl.gradient import batch_gradient
-
-import torch
-import torch.distributed as dist
-from torch.nn.utils import parameters_to_vector, vector_to_parameters
 from asdl.core import extend
 from asdl.operations import OP_BATCH_GRADS
-import asdl
-
-def batch_gradient(model, closure, input_shape,return_outputs=False):
-    with extend(model, OP_BATCH_GRADS) as cxt:
-        outputs = closure()
-        grads = []
-        N = input_shape[0]
-        L = input_shape[-1]
-        for module in model.modules():
-            g = cxt.batch_grads(module, flatten=True)
-            if g is not None:
-                if len(input_shape) == 2:
-                    if g.shape[0] > N:
-                        grads.append(g.reshape(*input_shape,-1).sum(-2))
-                    else:
-                        grads.append(g)
-                else:
-                    if g.shape[0] > N*L:
-                        grads.append(g.reshape(*input_shape,-1).sum(-2).sum(-2))
-                    elif g.shape[0] > N:
-                        grads.append(g.reshape(*input_shape[:-1],-1).sum(-2))
-                    else:
-                        grads.append(g)
-        grads = torch.cat(grads, dim=-1)  # (n, p)
-    if return_outputs:
-        return grads, outputs
-    else:
-        return grads
-    
-asdl.batch_gradient = batch_gradient
-    
 
 from .curvature import CurvatureInterface, GGNInterface, EFInterface
 from ..utils import Kron, _is_batchnorm
 
 EPS = 1e-6
+
+
+def _linear_batch_gradient(layers, closure, batch_size):
+    """Per-example gradients for LoRA without a [batch, tokens, out, in] tensor."""
+    grads = {}
+
+    def capture(layer, inputs, output):
+        if not output.requires_grad:
+            return
+        x = inputs[0].detach().reshape(batch_size, -1, layer.in_features)
+
+        def accumulate(dy):
+            dy = dy.detach().reshape(batch_size, -1, layer.out_features)
+            grad = torch.bmm(dy.transpose(1, 2), x).flatten(1)
+            if layer in grads:
+                grads[layer].add_(grad)
+            else:
+                grads[layer] = grad
+
+        output.register_hook(accumulate)
+
+    handles = [layer.register_forward_hook(capture) for layer in layers]
+    try:
+        outputs = closure()
+        return torch.cat([grads[layer] for layer in layers], dim=1), outputs
+    finally:
+        for handle in handles:
+            handle.remove()
+
+
+def batch_gradient(model, closure, input_shape, return_outputs=False):
+    """Sum token contributions to get one gradient per example."""
+    layers = [m for m in model.modules() if any(p.requires_grad for p in m.parameters(recurse=False))]
+    if layers and all(type(m) is torch.nn.Linear and m.bias is None for m in layers):
+        grads, outputs = _linear_batch_gradient(layers, closure, input_shape[0])
+        return (grads, outputs) if return_outputs else grads
+    with extend(model, OP_BATCH_GRADS) as context:
+        outputs = closure()
+        grads = []
+        for module in model.modules():
+            g = context.batch_grads(module, flatten=True)
+            if g is not None:
+                grads.append(g.reshape(input_shape[0], -1, g.shape[-1]).sum(1))
+    grads = torch.cat(grads, dim=-1)
+    return (grads, outputs) if return_outputs else grads
 
 
 class AsdlInterface(CurvatureInterface):
@@ -89,7 +91,6 @@ class AsdlInterface(CurvatureInterface):
             output function `(batch, outputs)`
         """
         x = batch['input_ids']
-        input_shape =  x.shape
 
         Js = list()
         for i in range(self.model.output_size):
@@ -103,9 +104,6 @@ class AsdlInterface(CurvatureInterface):
             Ji, f = batch_gradient(self.model, closure, x.shape, return_outputs=True)
             if self.subnetwork_indices is not None:
                 Ji = Ji[:, self.subnetwork_indices]
-            # if Ji.shape[0] > N:
-                # p = Ji.shape[-1]
-                # Ji = Ji.reshape(N,L,p).sum(1)
             Js.append(Ji)
         Js = torch.stack(Js, dim=1)
         return Js, f
@@ -126,14 +124,13 @@ class AsdlInterface(CurvatureInterface):
         Gs : torch.Tensor
             gradients `(batch, parameters)`
         """
-        print('=======using gradients() function=======')
         def closure():
             self.model.zero_grad()
             loss = self.lossfunc(self.model(x), y)
             loss.backward()
             return loss
 
-        Gs, loss = batch_gradient(self.model, closure, return_outputs=True)
+        Gs, loss = batch_gradient(self.model, closure, x.shape, return_outputs=True)
         if self.subnetwork_indices is not None:
             Gs = Gs[:, self.subnetwork_indices]
         return Gs, loss
@@ -142,7 +139,7 @@ class AsdlInterface(CurvatureInterface):
     def _ggn_type(self):
         raise NotImplementedError
 
-    def _get_kron_factors(self, M):
+    def _get_kron_factors(self):
         kfacs = list()
         for module in self.model.modules():
             if _is_batchnorm(module):
@@ -152,6 +149,9 @@ class AsdlInterface(CurvatureInterface):
             stats = getattr(module, 'fisher', None)
             if stats is None:
                 continue
+            # Keep the tensors in the returned block only, so the next batch
+            # does not retain a second full set of large input factors.
+            del module.fisher
 
             if hasattr(module, 'bias') and module.bias is not None:
                 # split up bias and weights
@@ -198,8 +198,6 @@ class AsdlInterface(CurvatureInterface):
                 fisher_maker.setup_model_call(self._model, **batch)
 
         f, _ = fisher_maker.forward_and_backward()
-        print('f shape', f.shape)
-        print('y shape', y.shape)
         loss = self.lossfunc(f.detach(), y)
         vec = list()
         for module in self.model.modules():
@@ -245,14 +243,11 @@ class AsdlInterface(CurvatureInterface):
 
         f, _ = fisher_maker.forward_and_backward()
         loss = self.lossfunc(f.detach(), y)
-        M = len(y)
-        kron = self._get_kron_factors(M)
+        kron = self._get_kron_factors()
         kron = self._rescale_kron_factors(kron, N)
         if type(self) is AsdlEF and self.likelihood == 'regression':
-            curv_factor = 0.5  # correct scaling for diag ef
-        else:
-            curv_factor = 1.0   # ASDL uses proper 1/2 * MSELoss
-        return self.factor * loss, curv_factor * kron, f.detach()
+            kron = 0.5 * kron
+        return self.factor * loss, kron, f.detach()
 
 
 class AsdlHessian(AsdlInterface):

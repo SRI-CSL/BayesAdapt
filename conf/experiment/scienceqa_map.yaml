@@ -1,0 +1,23 @@
+# @package _global_
+defaults:
+  - /lora: default
+  - override /dataset@train_dataset: scienceqa
+  - override /trainer: curriculum
+
+collate_fn:
+  max_length: 300
+  pad_to_multiple_of: 8
+
+hf_model: Qwen/Qwen3-8B-Base
+seed: 1
+ece_bins: 10
+eval_batch_size: 32
+lora:
+  config:
+    lora_dropout: 0.05
+optim:
+  max_train_steps: 2000
+  weight_decay: 0.01
+  grad_accum_steps: 2
+  nll_optimizer:
+    lr: 5.0e-5

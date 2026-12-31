@@ -1,0 +1,18 @@
+# @package _global_
+defaults:
+  - /lora: default
+  - override /dataset@train_dataset: scienceqa
+  - override /trainer: seq_lora
+  - override /optim: seq_lora
+
+collate_fn:
+  max_length: 300
+  pad_to_multiple_of: 8
+
+hf_model: Qwen/Qwen3-8B-Base
+seed: 1
+ece_bins: 10
+eval_batch_size: 48
+samples:
+  test:
+    backbone: 32

@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import json
 import torch
 import torch.nn.functional as F
@@ -11,9 +12,31 @@ from tqdm import tqdm, trange
 from accelerate.utils import set_seed
 from peft import get_peft_model
 from transformers import AutoModelForCausalLM, AutoConfig, BitsAndBytesConfig, AutoProcessor
-from bayesadapt.utils import average_log_probs, brier_score, move_to_device, cycle
+from bayesadapt.utils import average_log_probs, brier_score, move_to_device, cycle, mask_choices
 from peft.tuners.lora import LoraLayer, Linear, Linear4bit, Linear8bitLt
 from torchmetrics.functional import calibration_error, accuracy
+
+def load_lora_checkpoint(model, checkpoint):
+    """Load a BAG state dict or a PEFT adapter into an already constructed model."""
+    path = Path(checkpoint)
+    if path.is_dir():
+        path = path / ("state_dict.pt" if (path / "state_dict.pt").exists() else "adapter_model.safetensors")
+    if path.suffix == ".safetensors":
+        from safetensors.torch import load_file
+        state = load_file(str(path))
+    else:
+        state = torch.load(path, map_location="cpu", weights_only=True)
+    state = {k.replace(".__adapter__.", ".default.").replace(".lora_A.weight", ".lora_A.default.weight")
+              .replace(".lora_B.weight", ".lora_B.default.weight"): v for k, v in state.items()}
+    # PEFT may also store the frozen head. Check the answer token rows.
+    head = "base_model.model.lm_head.base_layer.weight"
+    if head in state and not torch.equal(state.pop(head), model.get_parameter(head).detach().cpu()):
+        raise ValueError("Checkpoint has different classifier weights or answer tokens")
+    expected = {k for k in model.state_dict() if ".lora_A." in k or ".lora_B." in k}
+    if not expected or state.keys() != expected:
+        raise ValueError(f"LoRA checkpoint does not match model: {path}")
+    model.load_state_dict(state, strict=False)
+
 
 class Trainer:
     def __init__(self, cfg):
@@ -177,7 +200,9 @@ class Trainer:
         
         #some methods like Laplace or TFB require starting from a pretrained MLE (unwrapped) LoRA checkpoint
         #we assume that the dir name is the name with the wrapper name replaced by 'mle'
-        if self.cfg.lora.load_mle_checkpoint:
+        if self.cfg.lora.get("checkpoint"):
+            load_lora_checkpoint(self._model, self.cfg.lora.checkpoint)
+        elif self.cfg.lora.load_mle_checkpoint:
             mle_dir = self.expdir.replace(self.wrapper_name, 'mle')
             assert os.path.exists(mle_dir), f"Checkpoint dir {mle_dir} does not exist"
             mle_checkpoint = os.path.join(mle_dir, "state_dict.pt")
@@ -242,20 +267,26 @@ class Trainer:
             padding_side='left'
         )
 
+    def train_sampling(self, dataset):
+        return {"shuffle": True}
+
+    def test_sampling(self, dataset):
+        return {"shuffle": False}
+
     def update_dataloaders(self, train_dataset=None, test_dataset=None):
         if train_dataset is not None:
             self.trainloader = torch.utils.data.DataLoader(
                 train_dataset,
                 batch_size=self.cfg.optim.batch_size,
-                shuffle=True,
+                **self.train_sampling(train_dataset),
                 num_workers=0,
                 collate_fn=instantiate(self.cfg.collate_fn, self.processor)
             )
         if test_dataset is not None:
             self.testloader = torch.utils.data.DataLoader(
                 test_dataset,
-                batch_size=self.cfg.optim.batch_size,
-                shuffle=False,
+                batch_size=self.cfg.get("eval_batch_size", self.cfg.optim.batch_size),
+                **self.test_sampling(test_dataset),
                 num_workers=0,
                 collate_fn=instantiate(self.cfg.collate_fn, self.processor)
             )
@@ -297,6 +328,10 @@ class Trainer:
             backbone_samples = self.cfg.samples.test.backbone
             last_layer_samples = self.cfg.samples.test.last_layer
         
+        num_choices = inputs.get("num_choices")
+        if num_choices is not None:
+            inputs = {k: v for k, v in inputs.items() if k != "num_choices"}
+
         logits = []
         for i in range(backbone_samples):
             feats = self.compute_feats(inputs)
@@ -304,6 +339,7 @@ class Trainer:
                 logits_ij = self.model.lm_head(feats) # (batch_size, num_classes)
                 logits.append(logits_ij)
         logits = torch.stack(logits, dim=1) # (batch_size, num_samples, num_classes)
+        logits = mask_choices(logits, num_choices)
         return logits
 
     def train_step(self, batch):
@@ -350,6 +386,11 @@ class Trainer:
             'peak_memory': peak_memory,
         }
 
+    def next_train_batch(self, dataloader):
+        batch = next(dataloader)
+        batch = move_to_device(batch, self.device)
+        return batch
+
     def train(self, save=True, use_wandb=True):
         self.load_optimizer()
         if use_wandb:
@@ -362,8 +403,7 @@ class Trainer:
         self.model.train()
         dataloader = cycle(self.trainloader)
         for step in trange(self.cfg.optim.max_train_steps, desc="Step", disable=not self.cfg.pbar):
-            batch = next(dataloader)
-            batch = move_to_device(batch, self.device)
+            batch = self.next_train_batch(dataloader)
             log = self.train_step(batch)
             if use_wandb:
                 wandb.log(log)
@@ -372,6 +412,9 @@ class Trainer:
             wandb.finish()
         if save:
             self.save_model()
+
+    def predictive_log_probs(self, logits):
+        return average_log_probs(logits)
 
     def evaluate(self, use_train=False, save=True, verbose=True):
         self.model.eval()
@@ -396,8 +439,9 @@ class Trainer:
             
             test_logits = torch.cat(test_logits, dim=0) # (num_examples, n_samples, n_classes)
             test_labels = torch.cat(test_labels, dim=0)
-            elapsed_times = torch.tensor(elapsed_times[5:]) / 1000.0 #convert to seconds
-            peak_memories = torch.tensor(peak_memories[5:]) / (1024 ** 3) #convert to GB
+            warmup = 5 if len(elapsed_times) > 5 else 0
+            elapsed_times = torch.tensor(elapsed_times[warmup:]) / 1000.0 #convert to seconds
+            peak_memories = torch.tensor(peak_memories[warmup:]) / (1024 ** 3) #convert to GB
 
                 
             logits_dict = dict(zip(test_ids, test_logits))
@@ -407,7 +451,7 @@ class Trainer:
                 torch.save(logits_dict, pt_fname)
 
             test_logits = test_logits.to(torch.float64) #use higher precision for stability
-            test_logprobs = average_log_probs(test_logits) # (num_examples, n_classes)
+            test_logprobs = self.predictive_log_probs(test_logits) # (num_examples, n_classes)
             test_probs = torch.exp(test_logprobs)
             test_preds = test_logprobs.argmax(dim=-1)
             result = {'seed': seed.item()}
@@ -417,7 +461,12 @@ class Trainer:
             
             metric_kwargs = {'task': 'multiclass', 'num_classes': len(self.class_ids)}
             result['ACC'] = accuracy(test_preds, test_labels, **metric_kwargs).item()
-            result['ECE'] = calibration_error(test_probs, test_labels, n_bins=15, **metric_kwargs).item()
+            result['ECE'] = calibration_error(
+                test_probs,
+                test_labels,
+                n_bins=self.cfg.get("ece_bins", 15),
+                **metric_kwargs
+            ).item()
             result['NLL'] = F.nll_loss(test_logprobs, test_labels, reduction="mean").item()
             result['Brier'] = brier_score(test_probs, test_labels).item()
             results.append(result)

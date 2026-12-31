@@ -68,6 +68,16 @@ def test_mle(training_gpu, tmp_path, dataset, reference):
 
 
 @pytest.mark.parametrize("dataset, reference", [
+    pytest.param("slake", (0.891, 0.109, 0.320, 0.190), id="slake"),
+    pytest.param("winogrande_s", (0.760, 0.189, 0.605, 0.414), id="winogrande_s"),
+])
+def test_laplace(training_gpu, tmp_path, dataset, reference):
+    # LaplaceTrainer trains the MLE adapter first, then fits curvature in evaluate().
+    metrics = train_and_evaluate(tmp_path, training_gpu, dataset, "trainer=laplace", "optim=laplace")
+    check_metrics(metrics, reference)
+
+
+@pytest.mark.parametrize("dataset, reference", [
     pytest.param("slake", (0.887, 0.106, 1.061, 0.210), id="slake"),
     pytest.param("winogrande_s", (0.759, 0.225, 2.373, 0.456), id="winogrande_s"),
 ])

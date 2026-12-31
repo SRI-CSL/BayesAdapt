@@ -1,0 +1,2 @@
+_target_: bayesadapt.trainers.curriculum_trainer.CurriculumTrainer
+_recursive_: false

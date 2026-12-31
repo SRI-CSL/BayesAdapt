@@ -1,0 +1,25 @@
+defaults:
+  - base
+  - _self_
+
+n_slices: 10
+curvature:
+  rank: 8
+  threshold: 256
+  gradient_batches: 32
+filter:
+  dimension: 64
+  damping: 1.0e-4
+  observation_scale: 2.0
+  initial_var: 1.0
+  process_var: 1.0
+  shrink: 0.05
+# Fixed post-averaging smoothing in the authors' runner.
+temperature: 1.05
+tau: null
+anchor_size: 500
+anchor_batch_size: 64
+tau_search:
+  maximum: 1.0
+  low: 0.05
+  high: 0.0525
