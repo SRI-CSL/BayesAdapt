@@ -1,0 +1,9 @@
+# @package _global_
+defaults:
+  - lora_xs
+  - override /trainer: swag
+  - _self_
+
+samples:
+  test:
+    backbone: 10

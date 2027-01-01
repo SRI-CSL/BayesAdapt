@@ -1,0 +1,6 @@
+_partial_: true
+_target_: bayesadapt.lorawrappers.lora_xs.LoraXSWrapper
+target_modules: ${lora.config.target_modules}
+niter: 10
+seed: 42
+init_std: 1.0e-5

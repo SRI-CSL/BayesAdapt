@@ -1,0 +1,9 @@
+# @package _global_
+defaults:
+  - b_lora_xs
+  - override /dataset@train_dataset: slake
+  - override /collate_fn: vlm
+  - _self_
+
+hf_model: Qwen/Qwen3-VL-8B-Instruct
+use_wandb: false
