@@ -1,0 +1,6 @@
+_target_: bayesadapt.trainers.swag_trainer.SWAGTrainer
+_recursive_: false
+burn_in: 0.5  # fraction of optimizer steps to skip
+interval: 50
+max_rank: 5
+covariance_scale: 0.5  # multiplies the combined diagonal and low-rank covariance

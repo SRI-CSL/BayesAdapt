@@ -1,0 +1,11 @@
+# @package _global_
+defaults:
+  - lora_xs
+  - override /lora/wrapper: lora_xs_vi
+  - override /optim: lora_xs_vi
+  - override /trainer: vi
+  - _self_
+
+samples:
+  test:
+    backbone: 10

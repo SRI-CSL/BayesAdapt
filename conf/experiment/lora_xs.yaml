@@ -1,0 +1,10 @@
+# @package _global_
+defaults:
+  - /lora: default
+  - /lora/wrapper: lora_xs
+  - override /optim: lora_xs
+  - _self_
+
+lora:
+  config:
+    target_modules: [q_proj, v_proj]

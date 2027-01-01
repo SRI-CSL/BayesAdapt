@@ -1,0 +1,7 @@
+defaults:
+  - lora_xs
+  - _self_
+
+_target_: bayesadapt.lorawrappers.lora_xs_vi.VILoraXSWrapper
+posterior_std: 0.01
+prior_std: 0.2
